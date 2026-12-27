@@ -1,6 +1,7 @@
 """Vanish on video calls with hand signs. Run `python vanish.py --help`."""
 import argparse
 import hashlib
+import http.client
 import sys
 import time
 import urllib.request
@@ -39,10 +40,14 @@ def load_model(name):
         if hashlib.sha256(data).hexdigest() == digest:
             return data
     print(f"Downloading {name} (first run only)...")
-    with urllib.request.urlopen(MODEL_URL + remote, timeout=60) as response:
-        data = response.read()
+    try:
+        with urllib.request.urlopen(MODEL_URL + remote, timeout=60) as response:
+            data = response.read()
+    except (OSError, http.client.HTTPException) as error:
+        sys.exit(f"Could not download {name}. Check your internet connection and start "
+                 f"Vanish again.\n({error})")
     if hashlib.sha256(data).hexdigest() != digest:
-        raise RuntimeError(f"{name} did not download correctly. Please try again.")
+        sys.exit(f"{name} did not download correctly. Please try again.")
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(data)
     return data
@@ -130,6 +135,8 @@ class Vanisher:
     def start_capture(self, now):
         if self.state == VISIBLE:
             self.capture_at, self.shots = now + self.COUNTDOWN, []
+        else:
+            self.say("Reappear first (R), then press B", now)
 
     def vanish(self, effect_class, frame, now):
         if self.state != VISIBLE or self.capture_at is not None:
@@ -185,10 +192,15 @@ class Vanisher:
         self.shots.append(frame.copy())
         if len(self.shots) < self.CAPTURE_FRAMES:
             return
-        self.background = np.median(np.stack(self.shots), axis=0).astype(np.uint8)
+        picture = np.median(np.stack(self.shots), axis=0).astype(np.uint8)
         self.capture_at, self.shots = None, []
+        occupied = (self.vision.person_mask(picture) > 0.5).mean() > 0.03
+        if occupied and self.background is not None:
+            self.say("Someone is in view. Old picture kept. B = retake", now, 10)
+            return
+        self.background = picture
         self.new_background = True
-        if (self.vision.person_mask(self.background) > 0.5).mean() > 0.03:
+        if occupied:
             self.say("Saved, but someone seems to be in the picture. B = retake", now, 10)
         else:
             self.say("Empty room saved. You can vanish now", now)

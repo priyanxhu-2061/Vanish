@@ -92,6 +92,9 @@ picture without text.
 - **A sign is not recognised**: press `D` and look at the finger states while you
   make it. Better light and showing your whole hand help most. The cutoffs are in
   `signs.py`.
+- **"Old picture kept", but nobody is there**: something in the room, such
+  as a coat on a chair, looks like a person. Move it, or close Vanish, delete
+  `background.png` and press `B` again after restarting.
 - **The room jumps slightly when you vanish**: the camera moved. Press `B` again.
 
 ## How it works

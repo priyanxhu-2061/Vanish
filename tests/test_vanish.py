@@ -1,4 +1,5 @@
 """Run with: python -m pytest   (no webcam, OBS or model download needed)"""
+import io
 import sys
 from pathlib import Path
 
@@ -185,3 +186,35 @@ def test_background_file_round_trip(tmp_path, monkeypatch):
     vanish.save_background(LIVE)
     assert np.array_equal(vanish.load_background((W, H)), LIVE)
     assert vanish.load_background((640, 480)) is None
+
+
+def test_someone_in_view_does_not_replace_a_good_background():
+    app = vanish.Vanisher(FakeVision(), ROOM)
+    app.start_capture(0)
+    Clock(app).run(7, LIVE)
+    assert np.array_equal(app.background, ROOM) and not app.new_background
+    assert "kept" in app.message
+    assert app.capture_at is None  # and B works again
+
+
+def test_capture_while_hidden_explains_what_to_do():
+    app = vanish.Vanisher(FakeVision(), ROOM)
+    app.vanish(Crows, LIVE, 0)
+    Clock(app).run(4)
+    app.start_capture(4)
+    assert app.state == vanish.HIDDEN and app.capture_at is None
+    assert "Reappear first" in app.message
+
+
+@pytest.mark.parametrize("problem, message", [
+    (OSError("no route"), "internet connection"), (b"damaged", "try again")])
+def test_failed_model_download_is_explained(tmp_path, monkeypatch, problem, message):
+    def urlopen(*args, **kwargs):
+        if isinstance(problem, Exception):
+            raise problem
+        return io.BytesIO(problem)
+    monkeypatch.setattr(vanish, "HERE", tmp_path)
+    monkeypatch.setattr(vanish.urllib.request, "urlopen", urlopen)
+    with pytest.raises(SystemExit, match=message):
+        vanish.load_model("hand_landmarker.task")
+    assert not (tmp_path / "models").exists()
