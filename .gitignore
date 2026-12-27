@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# Downloaded on first run
+models/
+# A photo of your room: never commit it
+background.png

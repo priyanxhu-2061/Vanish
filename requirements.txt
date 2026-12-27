@@ -1,0 +1,6 @@
+# MediaPipe already depends on opencv-contrib-python. Do not also install
+# opencv-python: both provide the same "cv2" folder and overwrite each other.
+mediapipe==1.5.0
+opencv-contrib-python==5.1.0.95
+pyvirtualcam==0.15.0
+numpy>=1.26
